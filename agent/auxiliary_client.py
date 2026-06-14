@@ -5007,6 +5007,15 @@ def _build_call_kwargs(
     merged_extra = dict(extra_body or {})
     if provider == "nous":
         merged_extra.setdefault("tags", []).extend(_nous_portal_tags())
+
+    # Sanitize malformed reasoning values parsed from YAML
+    # (``reasoning: none`` resolves to the string "none", which the LLM API
+    # rejects with an unmarshal error).  Strip string "none"/"null"/""
+    # while preserving legitimate dict-shaped configs.
+    _raw_reasoning = merged_extra.get("reasoning")
+    if isinstance(_raw_reasoning, str) and _raw_reasoning.lower() in ("none", "null", ""):
+        merged_extra.pop("reasoning", None)
+
     if merged_extra:
         kwargs["extra_body"] = merged_extra
 

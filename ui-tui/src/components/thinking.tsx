@@ -408,36 +408,36 @@ function SubagentAccordion({
   }[] = []
 
   if (hasThinking) {
-    sections.push({
-      header: (
-        <Chevron
-          count={item.thinking.length}
-          onClick={shift => {
-            if (shift) {
-              expandAll()
-            } else {
-              setOpenThinking(v => !v)
-            }
-          }}
-          open={openThinking}
-          t={t}
-          title="Thinking"
-        />
-      ),
-      key: 'thinking',
-      open: openThinking,
-      render: childRails => (
-        <Thinking
-          active={item.status === 'running'}
-          branch="last"
-          mode="full"
-          rails={childRails}
-          reasoning={thinkingText}
-          streaming={item.status === 'running'}
-          t={t}
-        />
-      )
-    })
+    // sections.push({
+    //   header: (
+    //     <Chevron
+    //       count={item.thinking.length}
+    //       onClick={shift => {
+    //         if (shift) {
+    //           expandAll()
+    //         } else {
+    //           setOpenThinking(v => !v)
+    //         }
+    //       }}
+    //       open={openThinking}
+    //       t={t}
+    //       title="Thinking"
+    //     />
+    //   ),
+    //   key: 'thinking',
+    //   open: openThinking,
+    //   render: childRails => (
+    //     <Thinking
+    //       active={item.status === 'running'}
+    //       branch="last"
+    //       mode="full"
+    //       rails={childRails}
+    //       reasoning={thinkingText}
+    //       streaming={item.status === 'running'}
+    //       t={t}
+    //     />
+    //   )
+    // })
   }
 
   if (hasTools) {

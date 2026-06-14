@@ -334,6 +334,67 @@ def _wrap_markdown_tables(text: str) -> str:
     return '\n'.join(out)
 
 
+# ---------------------------------------------------------------------------
+# LaTeX math → Telegram-friendly code blocks
+# ---------------------------------------------------------------------------
+# Telegram has no native LaTeX renderer in either MarkdownV2 or Rich
+# Messages (the Rich markdown field treats $...$ as literal text).
+# Converting inline math to inline code and display math to fenced code
+# blocks preserves readability while avoiding raw-dollar-sign noise.
+
+_INLINE_MATH_RE = re.compile(r'(?<!\$)\$([^\$\n]+?)\$(?!\$)')
+_DISPLAY_MATH_RE = re.compile(r'^\$\$(.+?)\$\$$', re.MULTILINE | re.DOTALL)
+
+
+def _rewrite_math_for_telegram(text: str) -> str:
+    """Convert LaTeX math delimiters to Telegram code blocks.
+
+    Inline ``$...$`` → `` `...` `` (backtick-wrapped).
+    Display ``$$...$$`` → fenced `` ```math ... ``` ``.
+    Skips math inside existing fenced code blocks.
+    """
+    if '$' not in text:
+        return text
+
+    lines = text.split('\n')
+    out: list[str] = []
+    in_fence = False
+    fence_lang = ""
+    for line in lines:
+        stripped = line.lstrip()
+        # Track fenced code blocks so we don't rewrite math inside them.
+        if stripped.startswith('```'):
+            lang = stripped[3:].strip()
+            if in_fence:
+                in_fence = False
+                fence_lang = ""
+            elif lang:
+                in_fence = True
+                fence_lang = lang
+            else:
+                in_fence = not in_fence
+                fence_lang = "" if not in_fence else ""
+            out.append(line)
+            continue
+        if in_fence:
+            out.append(line)
+            continue
+
+        # Display math: single line wrapped in $$...$$
+        if line.strip().startswith('$$') and line.strip().endswith('$$') and len(line.strip()) > 4:
+            body = line.strip()[2:-2].strip()
+            out.append(f"```math\n{body}\n```")
+            continue
+
+        # Inline math on this line (may be multiple per line)
+        out.append(_INLINE_MATH_RE.sub(lambda m: f'`{m.group(1)}`', line))
+
+    # Handle multi-line display math blocks (```$$...$$``` spanning lines)
+    joined = '\n'.join(out)
+    joined = _DISPLAY_MATH_RE.sub(lambda m: f"```math\n{m.group(1).strip()}\n```", joined)
+    return joined
+
+
 class TelegramAdapter(BasePlatformAdapter):
     """
     Telegram bot adapter.
@@ -1040,8 +1101,10 @@ class TelegramAdapter(BasePlatformAdapter):
 
         Never pass ``format_message(content)`` here — that converts to
         MarkdownV2 and would escape/destroy rich syntax like table pipes.
+        Math delimiters are rewritten to code blocks since Telegram has no
+        native LaTeX renderer in the rich markdown field.
         """
-        payload: Dict[str, Any] = {"markdown": content}
+        payload: Dict[str, Any] = {"markdown": _rewrite_math_for_telegram(content)}
         if skip_entity_detection:
             payload["skip_entity_detection"] = True
         return payload
@@ -4911,6 +4974,11 @@ class TelegramAdapter(BasePlatformAdapter):
         # 0) Rewrite GFM-style pipe tables into Telegram-friendly row groups
         #    before the normal MarkdownV2 conversions run.
         text = _wrap_markdown_tables(text)
+
+        # 0.5) Rewrite LaTeX math delimiters to Telegram code blocks.
+        #      Telegram has no native LaTeX renderer — $...$ and $$...$$
+        #      pass through literally in both MarkdownV2 and Rich Messages.
+        text = _rewrite_math_for_telegram(text)
 
         # 1) Protect fenced code blocks (``` ... ```)
         #    Per MarkdownV2 spec, \ and ` inside pre/code must be escaped.

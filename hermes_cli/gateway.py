@@ -3173,6 +3173,22 @@ def _launchd_domain() -> str:
     gui_domain = f"gui/{uid}"
     user_domain = f"user/{uid}"
 
+    # 0. Inspect the installed plist. If it only supports Background sessions,
+    #    it cannot load in the gui/<uid> domain (launchctl bootstrap returns 5).
+    #    Force the user/<uid> domain in that case. See hermes launchd changes.
+    plist_path = get_launchd_plist_path()
+    if plist_path.exists():
+        try:
+            plist_text = plist_path.read_text(encoding="utf-8")
+            if (
+                "<string>Background</string>" in plist_text
+                and "<string>Aqua</string>" not in plist_text
+            ):
+                _resolved_launchd_domain = user_domain
+                return user_domain
+        except OSError:
+            pass
+
     # 1. Probe gui/<uid> first — in Aqua sessions the service is loaded here.
     try:
         subprocess.run(
@@ -3398,7 +3414,6 @@ def generate_launchd_plist() -> str:
 
     <key>LimitLoadToSessionType</key>
     <array>
-        <string>Aqua</string>
         <string>Background</string>
     </array>
     
