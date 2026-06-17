@@ -109,6 +109,17 @@ class FactRetriever:
         # Strip raw HRR bytes — callers expect JSON-serializable dicts
         for fact in results:
             fact.pop("hrr_vector", None)
+
+        # Increment retrieval_count for returned facts (fixes retrieval tracking)
+        if results:
+            fact_ids = [f["fact_id"] for f in results]
+            placeholders = ",".join("?" * len(fact_ids))
+            self.store._conn.execute(
+                f"UPDATE facts SET retrieval_count = retrieval_count + 1 WHERE fact_id IN ({placeholders})",
+                fact_ids,
+            )
+            self.store._conn.commit()
+
         return results
 
     def probe(
@@ -187,7 +198,19 @@ class FactRetriever:
             scored.append(fact)
 
         scored.sort(key=lambda x: x["score"], reverse=True)
-        return scored[:limit]
+        results = scored[:limit]
+
+        # Increment retrieval_count for returned facts
+        if results:
+            fact_ids = [f["fact_id"] for f in results]
+            placeholders = ",".join("?" * len(fact_ids))
+            conn.execute(
+                f"UPDATE facts SET retrieval_count = retrieval_count + 1 WHERE fact_id IN ({placeholders})",
+                fact_ids,
+            )
+            conn.commit()
+
+        return results
 
     def related(
         self,
@@ -255,7 +278,19 @@ class FactRetriever:
             scored.append(fact)
 
         scored.sort(key=lambda x: x["score"], reverse=True)
-        return scored[:limit]
+        results = scored[:limit]
+
+        # Increment retrieval_count for returned facts
+        if results:
+            fact_ids = [f["fact_id"] for f in results]
+            placeholders = ",".join("?" * len(fact_ids))
+            conn.execute(
+                f"UPDATE facts SET retrieval_count = retrieval_count + 1 WHERE fact_id IN ({placeholders})",
+                fact_ids,
+            )
+            conn.commit()
+
+        return results
 
     def reason(
         self,
@@ -333,7 +368,19 @@ class FactRetriever:
             scored.append(fact)
 
         scored.sort(key=lambda x: x["score"], reverse=True)
-        return scored[:limit]
+        results = scored[:limit]
+
+        # Increment retrieval_count for returned facts
+        if results:
+            fact_ids = [f["fact_id"] for f in results]
+            placeholders = ",".join("?" * len(fact_ids))
+            conn.execute(
+                f"UPDATE facts SET retrieval_count = retrieval_count + 1 WHERE fact_id IN ({placeholders})",
+                fact_ids,
+            )
+            conn.commit()
+
+        return results
 
     def contradict(
         self,
@@ -476,7 +523,19 @@ class FactRetriever:
             scored.append(fact)
 
         scored.sort(key=lambda x: x["score"], reverse=True)
-        return scored[:limit]
+        results = scored[:limit]
+
+        # Increment retrieval_count for returned facts
+        if results:
+            fact_ids = [f["fact_id"] for f in results]
+            placeholders = ",".join("?" * len(fact_ids))
+            conn.execute(
+                f"UPDATE facts SET retrieval_count = retrieval_count + 1 WHERE fact_id IN ({placeholders})",
+                fact_ids,
+            )
+            conn.commit()
+
+        return results
 
     def _fts_candidates(
         self,
